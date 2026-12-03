@@ -2,7 +2,9 @@
 
 One row per rule of [V1_PLAN.md](V1_PLAN.md). Tick a row only when its scenario passes in Release,
 ASan+UBSan and TSan. Every Phase 2–7 row must fail on `25273cc3` first; its red output goes in the
-phase handover. `[~]` marks a row whose code is merged while its long run is still going.
+phase handover. `[~]` marks a row whose code is merged while its long run is still going, or a
+gateway row whose scenario passes in the gateway's CI or lab but not yet under ASan and TSan (the
+gateway has no sanitizer jobs: its go-live items E1, E2).
 
 Who is who: **the gateway** is DNSE's KRX gateway on this engine; **the exchange** is HOSE/KRX (a
 simulator in tests); **a sender** is a gateway thread placing orders; **an operator** watches the
@@ -109,55 +111,55 @@ quickfix-rs rows are `cargo test`; gateway rows are Gherkin in
 | [x] 7.5 | Nested repeating groups with correct counts pass validation | 7.6 |
 | [x] 7.6 | Session settings for validation also apply to the default dictionary | 7.6 |
 
-## 9. quickfix-rs — Phase 9 (gianghn/quickfix-rs: quickfix/tests/test_callback_panic.rs)
+## 9. quickfix-rs — Phase 9 (gianghn/quickfix-rs: quickfix/tests/test_callback_failures.rs)
 
 | # | Scenario | Plan |
 |---|---|---|
-| [ ] 9.1 | A panic in a callback is never reported to the engine as success | 9.1 |
-| [ ] 9.2 | A panic in `from_app` does not advance the expected seqnum, and the message comes back on reconnect | 9.2 |
+| [x] 9.1 | A panic in a callback is never reported to the engine as success | 9.1 |
+| [x] 9.2 | A panic in `from_app` does not advance the expected seqnum, and the message comes back on reconnect | 9.2 |
 | [ ] 9.3 | Two session tests can run in parallel without crashing | 9.5 |
 
 ## 10. Gateway — Phase 10 (krx_gateway_rust/tests/features/)
 
 | # | Scenario | Plan |
 |---|---|---|
-| [ ] 10.1 | The gateway refuses an order while the session is not logged on and tells the OMS | 10.1 |
-| [ ] 10.2 | A resent order older than the staleness limit is gap-filled and reported to the OMS as not sent | 10.1 |
-| [ ] 10.3 | An order is journalled by ClOrdID before it reaches the exchange | 10.2 |
-| [ ] 10.4 | An order resent after a crash is not placed twice | 10.2 |
-| [ ] 10.5 | An execution report with an extra KRX tag reaches the OMS | 10.3 |
-| [ ] 10.6 | An operator is alerted on every outbound Reject | 10.3 |
+| [~] 10.1 | The gateway refuses an order while the session is not logged on and tells the OMS — changed by the gateway's D3: the order is held and released after logon (`exchange_session_down`) | 10.1 |
+| [–] 10.2 | A resent order older than the staleness limit is gap-filled and reported to the OMS as not sent — not built: the owner rejected the age limit (QF-2, A2); a resent order is gap-filled and sent again as new (`exchange_session_down`) | 10.1 |
+| [~] 10.3 | An order is journalled by ClOrdID before it reaches the exchange (`gateway_process`, `journal_disk_sync`) | 10.2 |
+| [~] 10.4 | An order resent after a crash is not placed twice (`gateway_process`, `restart_recovery`) | 10.2 |
+| [~] 10.5 | An execution report with an extra KRX tag reaches the OMS (recorded-day replays) | 10.3 |
+| [~] 10.6 | An operator is alerted on every outbound Reject (alert `KrxRejectSent`, `promtool` case; drill open: gateway E6) | 10.3 |
 | [ ] 10.7 | A callback that sends an order while another thread holds the order lock does not deadlock | 10.4 |
 | [ ] 10.8 | The 59 FIX session test cases pass against the exchange simulator | 10.5 |
-| [ ] 10.9 | After a reconnect with gaps in both directions, every order and fill is accounted for | 10.6 |
-| [ ] 10.10 | After kill -9 and a restart from the store, no order is lost or duplicated | 10.6 |
+| [~] 10.9 | After a reconnect with gaps in both directions, every order and fill is accounted for (`exchange_session_down`, `exchange_link_cut`) | 10.6 |
+| [~] 10.10 | After kill -9 and a restart from the store, no order is lost or duplicated (`gateway_process`, `random_crash`) | 10.6 |
 | [ ] 10.11 | The start-of-day reset follows the HOSE schedule | 10.6 |
 | [ ] 10.12 | A logon outside the trading window is refused cleanly | 10.6 |
-| [ ] 10.13 | A resend of thousands of messages at 09:00 does not stop new orders | 10.6 |
+| [ ] 10.13 | A resend of thousands of messages at 09:00 does not stop new orders — fails: gateway finding G8-1 (`open_close_resend`, `@gateway-bug`) | 10.6 |
 | [ ] 10.14 | A SequenceReset-Reset to a lower number is handled per the spec | 10.6 |
 | [ ] 10.15 | A garbled frame mid-burst loses no order | 10.6 |
-| [ ] 10.16 | An exchange disconnect mid-burst loses no order | 10.6 |
-| [ ] 10.17 | The session stays up through the lunch break | 10.7 |
+| [~] 10.16 | An exchange disconnect mid-burst loses no order (`exchange_network`, `exchange_session_down`) | 10.6 |
+| [~] 10.17 | The session stays up through the lunch break (`intermission`, recorded-day replays) | 10.7 |
 | [ ] 10.18 | An amendment in a periodic call auction is accepted only in its first 10 minutes | 10.7 |
-| [ ] 10.19 | Orders are accepted again after a halt resumes | 10.7 |
+| [~] 10.19 | Orders are accepted again after a halt resumes (`trading_halts`, `trading_day`) | 10.7 |
 | [ ] 10.20 | An order outside the price band is stopped before it reaches the exchange | 10.8 |
 | [ ] 10.21 | An order over the quantity or value limit is stopped before it reaches the exchange | 10.8 |
 | [ ] 10.22 | The gateway throttles before the exchange limit is reached | 10.8 |
-| [ ] 10.23 | A duplicate order is stopped | 10.8 |
+| [~] 10.23 | A duplicate order is stopped (`duplicate_ids`) | 10.8 |
 | [ ] 10.24 | The kill switch cancels all open orders and blocks new ones within the target time | 10.8 |
 
 ## 11. Faults — Phase 11 (krx_gateway_rust/tests/features/faults/)
 
 | # | Scenario | Plan |
 |---|---|---|
-| [ ] 11.1 | Under delay, loss, reorder and duplication the session recovers with no lost or duplicate order | 11.1 |
-| [ ] 11.2 | When the exchange stops reading, the gateway disconnects within the heartbeat bound | 11.1 |
-| [ ] 11.3 | SIGKILL at random points in a burst loses and duplicates no order (100 runs) | 11.2 |
-| [ ] 11.4 | A signal storm causes no disconnect | 11.2 |
-| [ ] 11.5 | A full or failing store disk stops order flow with an alert within 5 s, and recovers without manual repair | 11.3 |
-| [ ] 11.6 | A clock step of ±30 s or ±5 min causes no logout and no seqnum reset | 11.4 |
-| [ ] 11.7 | A power-off during a burst ends, after restart, in a state that matches the exchange | 11.5 |
-| [ ] 11.8 | Running out of files, memory or CPU degrades the gateway with alerts, never silently | 11.6 |
+| [~] 11.1 | Under delay, loss, reorder and duplication the session recovers with no lost or duplicate order (`exchange_network`; gateway V1.2 rows 1.1, 1.2, 1.7) | 11.1 |
+| [~] 11.2 | When the exchange stops reading, the gateway disconnects within the heartbeat bound (`exchange_network`; V1.2 row 1.3) | 11.1 |
+| [~] 11.3 | SIGKILL at random points in a burst loses and duplicates no order (100 runs) (`random_crash`; V1.2 row 2.1) | 11.2 |
+| [~] 11.4 | A signal storm causes no disconnect (`gateway_process`; V1.2 row 2.3) | 11.2 |
+| [ ] 11.5 | A full or failing store disk stops order flow with an alert within 5 s, and recovers without manual repair — mostly passes (`disk_full`, `disk_faults`); open: V1.2 row 3.4, finding G3-1 | 11.3 |
+| [ ] 11.6 | A clock step of ±30 s or ±5 min causes no logout and no seqnum reset — ±30 s passes; ±5 min fails, finding GC-1 (`clock_faults`; V1.2 row 4.1) | 11.4 |
+| [~] 11.7 | A power-off during a burst ends, after restart, in a state that matches the exchange (`power_off`, 20 bursts in a QEMU guest; V1.2 row 5.1) | 11.5 |
+| [~] 11.8 | Running out of files, memory or CPU degrades the gateway with alerts, never silently (`resource_limits`; V1.2 rows 6.1–6.3) | 11.6 |
 
 ## 15. Store throughput — Phase 15 (src/C++/test/krx/StoreThroughputScenarios.cpp)
 
@@ -167,32 +169,32 @@ rows 15.12–15.17 are for its choice, 15.6 and 15.7.
 
 | # | Scenario | Plan |
 |---|---|---|
-| [ ] 15.1 | Messages stored while earlier ones are read back (a resend during order flow) all read back whole, and a restart loads every one with the same next seqnums | 15.1 |
-| [ ] 15.2 | After a failed write, the next message is stored right after the last good one, and a restart loads every good message | 15.1 |
-| [ ] 15.3 | After every update the seqnums file holds the last sender and target seqnums in its existing format | 15.1 |
-| [ ] 15.4 | A restart after sent messages whose seqnums were not written resumes at the last stored message + 1 | 15.2 |
-| [ ] 15.5 | A sender seqnum set lower than the last stored message survives a restart | 15.2 |
-| [ ] 15.6 | A received message still moves the target seqnum on file | 15.2 |
+| [x] 15.1 | Messages stored while earlier ones are read back (a resend during order flow) all read back whole, and a restart loads every one with the same next seqnums | 15.1 |
+| [x] 15.2 | After a failed write, the next message is stored right after the last good one, and a restart loads every good message | 15.1 |
+| [x] 15.3 | After every update the seqnums file holds the last sender and target seqnums in its existing format | 15.1 |
+| [–] 15.4 | A restart after sent messages whose seqnums were not written resumes at the last stored message + 1 — not built: 15.2 dropped (owner, 14 Nov 2026) | 15.2 |
+| [–] 15.5 | A sender seqnum set lower than the last stored message survives a restart — not built: 15.2 dropped | 15.2 |
+| [–] 15.6 | A received message still moves the target seqnum on file — not built: 15.2 dropped | 15.2 |
 | [–] 15.7 | With decoupled sync, no message reaches the exchange before it is on disk — not built: Q18 | 15.3 |
 | [–] 15.8 | With decoupled sync, a sync that fails after `send()` returned disconnects the session with an error logged, and the message never reaches the exchange — not built: Q18 | 15.3 |
 | [–] 15.9 | With decoupled sync, messages reach the exchange in seqnum order — not built: Q18 | 15.3 |
 | [–] 15.10 | With shared sync and several senders on one session, each `send()` returns only once its message is on disk and written, with fewer syncs than messages — not built: Q18 | 15.4 |
 | [–] 15.11 | With shared sync, a failed sync fails every waiting sender and disconnects the session once — not built: Q18 | 15.4 |
-| [ ] 15.12 | With `FileStoreFlushInterval` set and store sync off, a stored message is flushed to disk soon after, and an idle store flushes nothing | 15.6 |
-| [ ] 15.13 | After a background flush fails, the next store write fails with the flush's error, so the session fails closed as for a failed write (row 4.3) | 15.6 |
-| [ ] 15.14 | A store destroyed or reset while its flusher runs stops it promptly and safely (TSan), and opens again with every message it kept | 15.6 |
-| [ ] 15.15 | With store sync, a batch of orders costs one sync and reaches the exchange whole and in order | 15.7 |
-| [ ] 15.16 | With store sync, no order of a batch reaches the exchange before the batch is on disk, and a failed sync sends none of them and disconnects | 15.7 |
-| [ ] 15.17 | When the connection fails in the middle of a batch, the result says which orders went out | 15.7 |
+| [x] 15.12 | With `FileStoreFlushInterval` set and store sync off, a stored message is flushed to disk soon after, and an idle store flushes nothing | 15.6 |
+| [x] 15.13 | After a background flush fails, the next store write fails with the flush's error, so the session fails closed as for a failed write (row 4.3) | 15.6 |
+| [x] 15.14 | A store destroyed or reset while its flusher runs stops it promptly and safely (TSan), and opens again with every message it kept | 15.6 |
+| [x] 15.15 | With store sync, a batch of orders costs one sync and reaches the exchange whole and in order | 15.7 |
+| [x] 15.16 | With store sync, no order of a batch reaches the exchange before the batch is on disk, and a failed sync sends none of them and disconnects | 15.7 |
+| [x] 15.17 | When the connection fails in the middle of a batch, the result says which orders went out | 15.7 |
 
 ## Outside the suite
 
 | # | Check | Plan |
 |---|---|---|
-| [ ] U-1 | Mull score ≥ 80 % on every changed critical function; survivors killed or recorded as equivalent | 1.7, all fix phases |
-| [ ] U-2 | Baseline recorded: red list, bench p50/p99/p99.9, Mull scores | 1.8 |
-| [ ] U-15 | CI's sanitize job is green: ASan+UBSan+LSan and TSan over `ut`, `krx_ut`, acceptance (+ threaded under ASan) | 1.5 |
-| [ ] U-3 | `cpp-policy-check .` (house policy, fork mode) passes before every PR, its result in the PR | 1.6 |
+| [ ] U-1 | Mull score ≥ 80 % on every changed critical function; survivors killed or recorded as equivalent — #58, #59 and #60 merged with their mutation gate red | 1.7, all fix phases |
+| [x] U-2 | Baseline recorded: red list, bench p50/p99/p99.9, Mull scores (`test/krx/BASELINE.md`) | 1.8 |
+| [x] U-15 | CI's sanitize job is green: ASan+UBSan+LSan and TSan over `ut`, `krx_ut`, acceptance (+ threaded under ASan) — green on `d8262b29` | 1.5 |
+| [ ] U-3 | `cpp-policy-check .` (house policy, fork mode) passes before every PR, its result in the PR — of #57–#76 only #76 shows it | 1.6 |
 | [x] U-4 | P0-10 root cause written down; 50+ seeded chaos runs end with LOST = 0 and every gap explained. Root cause in `KRX_FORK_NOTES.md` and `[u-4]` scenarios (#59–#60); final batch 55 of 55 without echo, LOST = 0 (BASELINE.md). Open: echo-on runs with no send rate (Handover 8) | 8.1–8.3 |
 | [x] U-5 | TSan stress ≥ 1 h on each of 10 seeds: zero unsuppressed reports. 9 of 10 on `dab82397`; seed 7's race fixed in #64, rerun on `cdb48561`: PASS, no report | 8.4 |
 | [x] U-6 | Echo-on chaos 20 runs with no hang; Release soak ≥ 8 h with LOST = DUP = OOO = 0 and flat RSS and fds. Echo on at 1,000 orders/s: 20 of 20, no hang; both 8 h soaks PASS (54.0 M and 53.8 M orders, LOST = DUP = OOO = 0), fds flat; RSS grows 64 B per stored message, freed at reset, accepted by the owner (14 Nov 2026) | 8.5 |
@@ -205,7 +207,7 @@ rows 15.12–15.17 are for its choice, 15.6 and 15.7.
 | [ ] U-12 | Nightly p99.9 regression job ≤ 10 % | 11.8 |
 | [ ] U-13 | checksec passes on the release build; no p99 regression from hardening flags | 12.2 |
 | [ ] U-14 | Build reproducible from signed tag `krx-1.0.0`; SBOM with both SHAs; no open high or critical CVE | 12.3, 12.4 |
-| [ ] U-16 | Fewer store system calls measured: `krx_bench` file and sync before and after (medians of 3 interleaved runs), no p50/p99.9 regression over 10 %: `test/krx/BASELINE.md` | 15.1 |
+| [x] U-16 | Fewer store system calls measured: `krx_bench` file and sync before and after (medians of 3 interleaved runs), no p50/p99.9 regression over 10 %: `test/krx/BASELINE.md` (Rocky 9, quiet lab node) | 15.1 |
 | [x] U-17 | The 15.3 and 15.4 spikes measured (throughput, p50/p99.9, syncs per message; 15.4 at 1, 2, 4, 8 senders) with their risks, in the plan for Q18 | 15.3, 15.4 |
 
 ## Security
@@ -213,10 +215,10 @@ rows 15.12–15.17 are for its choice, 15.6 and 15.7.
 | # | Check | Plan |
 |---|---|---|
 | [x] S-1 | No inbound byte sequence can crash the process (rows 2.1–2.11, U-7) | 2.1–2.5, 8.6 |
-| [ ] S-2 | A slow or silent peer cannot freeze other sessions or senders (rows 3.1–3.4, 3.10) | 3.1–3.3, 3.7 |
-| [ ] S-3 | A forged ResendRequest cannot tie up the session lock (rows 2.12–2.14, 3.5) | 2.6, 3.4 |
+| [x] S-2 | A slow or silent peer cannot freeze other sessions or senders (rows 3.1–3.4, 3.10) | 3.1–3.3, 3.7 |
+| [x] S-3 | A forged ResendRequest cannot tie up the session lock (rows 2.12–2.14, 3.5) | 2.6, 3.4 |
 | [ ] S-4 | Store files and logs are 0600; tags 554 and 925 are masked in shipped logs | 13.6 |
-| [ ] S-5 | Acceptor ports have an allow-list, a connection cap and a pre-logon timeout; `HttpAcceptPort` unset | 13.6 |
+| [ ] S-5 | Acceptor ports have an allow-list, a connection cap and a pre-logon timeout; `HttpAcceptPort` unset — allow-list done (`AllowedRemoteAddresses`, #76; `SocketAcceptHost`, #75) | 13.6 |
 | [ ] S-6 | Encryption decision (Q6) recorded; certificate expiry and rotation tested in UAT | 13.6 |
 | [ ] S-7 | Pen test and vulnerability scan filed with no open high finding | 13.6 |
 

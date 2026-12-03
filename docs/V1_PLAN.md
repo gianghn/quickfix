@@ -105,11 +105,11 @@ The owner may change any of these before its phase starts.
 | 6 | Race-free teardown and locking | 6.1–6.6 | P0-11, P1-1, P1-2, P1-7, P2-3 | done (#46–#50; 6.3 itself #28, #29) |
 | 7 | Upstream cherry-picks and hygiene | 7.1–7.7 | P1-5, P1-6, P1-8, P2-1, P2-2 | done (#51–#55); 7.3 and 7.4 not needed (Q5, Q6) |
 | 8 | Sequence-gap root cause and long runs | 8.1–8.7 | P0-10, concurrency and fuzzing groups | code merged (#57–#61, #63–#65, #70, #71; Handover 8): 8.1, 8.2, 8.5, 8.6, 8.7 done; 8.3 and 8.4 results in Handover 8 |
-| 9 | quickfix-rs fork fails closed | 9.1–9.6 | P0-9, Trap-3, Q18 | done in quickfix-rs's own go-live phases (`krx/main` `916b5c3`, 0.4.2, C++ pin `82177bd5` with R-P1-7, #73): 9.1–9.3, 9.6; 9.4's tag waits for 12.3; 9.5 not checked |
-| 10 | Gateway integration and conformance | 10.1–10.8 | P0-6, P0-8, P1-2, conformance group | mostly built by the gateway's own plan (`docs/golive/GO_LIVE_PLAN.md`, `main` `566f9fa`, 17 Nov 2026): 10.1, 10.2, 10.3 done; 10.5, 10.6, 10.7 mostly (the HOSE FAT suite, #93–#99 and its fixes #101, in review); 10.4, 10.8 partly (status under Phase 10) |
-| 11 | Fault injection and performance | 11.1–11.8 | fault and performance groups | started in the gateway: 11.1 (exchange link cut, #92), 11.7 (open burst and the V1.1 speed plan's baseline); the rest not started (status under Phase 11) |
+| 9 | quickfix-rs fork fails closed | 9.1–9.6 | P0-9, Trap-3, Q18 | done in quickfix-rs's own go-live phases: 9.1–9.3, 9.6 (rows 9.1, 9.2 ticked: `test_callback_failures.rs`, CI green with ASan and TSan, 4 Dec 2026); the gateway runs `v0.4.5-krx.1` on C++ `d2d435e`; 9.4's tag waits for 12.3; 9.5 (row 9.3) not checked |
+| 10 | Gateway integration and conformance | 10.1–10.8 | P0-6, P0-8, P1-2, conformance group | mostly built by the gateway's own plan (`docs/golive/GO_LIVE_PLAN.md`): 10.1, 10.2, 10.3 done; the HOSE FAT suite and its fixes merged (#93–#101). Checklist 4 Dec 2026: 11 rows pass without sanitizers (`[~]`: the gateway has no ASan/TSan job, its E1, E2), 10.2 not needed (QF-2), 12 open (10.7 callback tests, 10.8's 59 cases, SOD and session window (O-3), the 09:00 resend (G8-1), SequenceReset-Reset, garbled frame (E3), PCA amend (F22), price band and limits (O-7), throttles, kill-switch time) |
+| 11 | Fault injection and performance | 11.1–11.8 | fault and performance groups | built in the gateway (its V1.2 plan): checklist 4 Dec 2026, 6 of 8 rows pass without sanitizers (network, SIGKILL ×100, signal storm, power-off ×20, files/memory/CPU); open: 11.5 (G3-1), 11.6 (±5 min clock, GC-1); performance on production-class hardware (U-11) not measured |
 | 12 | Fork release and governance | 12.1–12.7 | governance, build hardening | not started |
-| 13 | Operations, HA, security and compliance | 13.1–13.8 | ops, HA, security, regulatory groups | not started |
+| 13 | Operations, HA, security and compliance | 13.1–13.8 | ops, HA, security, regulatory groups | started: 13.6's acceptor allow-list built (`SocketAcceptHost` #75, `AllowedRemoteAddresses` #76); connection cap and pre-logon timeout not built; the rest not started |
 | 14 | Certification and go-live | 14.1–14.6 | certification, go-live groups | not started |
 | 15 | Store throughput | 15.0–15.7 | Q1 ("if the sync costs too much speed, we look at it again") | done (#66, #67, #68): 15.1, 15.6, 15.7; 15.3, 15.4 and a pre-size spike measured, not built; 15.2 dropped (Handover 15) |
 
@@ -264,7 +264,8 @@ Nothing else can be TDD'd until this exists.
 The gateway's plan still lists P0-10, P1-6 and P2-2 as open, but the engine and binding fixes they wait for are in the pin it runs. What is really left of them: the ASan and TSan jobs in the gateway's CI, and the regression test that sends a bad data-length frame and a pre-logon SequenceReset to the broker port.
 
 **Next, in the fork and quickfix-rs:**
-- release quickfix-rs 0.4.3 with the R-P1-7 pin (`82177bd5`), so the gateway can take it by version.
+- ~~release quickfix-rs 0.4.3 with the R-P1-7 pin~~ done; the gateway now runs `v0.4.5-krx.1` (C++ `d2d435e`, 4 Dec 2026).
+- the gateway's F13 (V1.2 finding G6-1): `ThreadedSocketAcceptor` keeps the port in a `short`, so port 50001 logs as `-15535`.
 
 **Next, in the gateway:**
 - take 0.4.3;
