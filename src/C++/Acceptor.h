@@ -125,6 +125,23 @@ protected:
   static void checkSocketAcceptHosts( const SessionSettings& settings ) EXCEPT ( ConfigError );
   /// "port P", or "port P on HOST", for bind errors
   static std::string acceptAddressText( int port, const std::string& host );
+
+  /// KRX fork (V1 16.2, 16.3): SocketAcceptMaxConnections and SocketAcceptLogonTimeout of a
+  /// port; 0 is no limit
+  struct AcceptLimits
+  {
+    int maxConnections = 0;
+    int logonTimeout = 0;
+  };
+  /// Each limit is a whole number of at least 1, and sessions on one SocketAcceptPort agree
+  static void checkSocketAcceptLimits( const SessionSettings& settings ) EXCEPT ( ConfigError );
+  /// The limits of a session checked by checkSocketAcceptLimits
+  static AcceptLimits socketAcceptLimits( const Dictionary& settings );
+  /// An acceptor that cannot enforce the limits refuses them
+  static void refuseSocketAcceptLimits( const SessionSettings& settings ) EXCEPT ( ConfigError );
+  /// The event logged for a connection refused at the cap, or closed at the logon timeout
+  static std::string connectionRefusedText( const std::string& address, int port, int maxConnections );
+  static std::string logonTimeoutText( const std::string& address, int port, int seconds );
 private:
   LogFactory* m_pLogFactory;
   Log* m_pLog;

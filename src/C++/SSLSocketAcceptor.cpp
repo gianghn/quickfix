@@ -180,6 +180,7 @@ EXCEPT ( ConfigError )
       settings.getBool( SOCKET_NODELAY );
   }
   checkSocketAcceptHosts( sessionSettings );
+  refuseSocketAcceptLimits( sessionSettings );  // KRX fork (V1 16.4): not built or tested here
 }
 
 void SSLSocketAcceptor::onInitialize( const SessionSettings& sessionSettings )
@@ -220,7 +221,7 @@ EXCEPT ( RuntimeError )
     m_sslInit = true;
   }
 
-  short port = 0;
+  int port = 0;  // KRX fork (V1 16.1): a short logged 50001 as -15535
   std::string host;
 
   try
@@ -231,7 +232,7 @@ EXCEPT ( RuntimeError )
     for( const SessionID& sessionID : sessions )
     {
       const Dictionary& settings = sessionSettings.get( sessionID );
-      port = (short)settings.getInt( SOCKET_ACCEPT_PORT );
+      port = settings.getInt( SOCKET_ACCEPT_PORT );
 
       const bool reuseAddress = settings.has( SOCKET_REUSE_ADDRESS ) ? 
         settings.getBool( SOCKET_REUSE_ADDRESS ) : true;

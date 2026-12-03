@@ -90,6 +90,11 @@ private:
   Sockets m_sockets;
   PortToSessions m_portToSessions;
   SocketToPort m_socketToPort;
+  // KRX fork (V1 16.2, 16.3): each port's limits; under m_mutex, the connections open on each
+  // port and the port of each connection
+  std::map < int, AcceptLimits > m_portToLimits;
+  std::map < int, int > m_portConnections;
+  SocketToPort m_connectionToPort;
   SocketToThread m_threads;
   // Threads that closed their socket after the stop began; onStop joins them.
   std::vector < thread_id > m_closedThreads;

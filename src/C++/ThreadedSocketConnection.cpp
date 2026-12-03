@@ -290,6 +290,15 @@ bool ThreadedSocketConnection::read()
       throw SocketRecvFailed( result );
     }
 
+    // KRX fork (V1 16.3): a connection that has not named its session in time holds this thread
+    // no longer, whether it sends nothing or bytes that never make a message.
+    if( !m_pSession && m_logonDeadline && std::chrono::steady_clock::now() >= *m_logonDeadline )
+    {
+      if( m_pLog ) m_pLog->onEvent( m_logonTimeoutEvent );
+      disconnect();
+      return false;
+    }
+
     // KRX fork (P1-10): the session's timers ran only when poll timed out, so a peer sending a
     // byte every half second was never timed out. They now run once a second whatever arrives.
     const auto now = std::chrono::steady_clock::now();
@@ -327,6 +336,13 @@ bool ThreadedSocketConnection::read()
 
     return false;
   }
+}
+
+void ThreadedSocketConnection::setLogonDeadline( std::chrono::steady_clock::time_point deadline,
+                                                 const std::string& event )
+{
+  m_logonDeadline = deadline;
+  m_logonTimeoutEvent = event;
 }
 
 bool ThreadedSocketConnection::readMessage( std::string& msg )

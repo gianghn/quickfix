@@ -119,7 +119,7 @@ a new class shows up (from a bug, a fuzz finding or a surviving mutant).
 
 | Class | Cases |
 |---|---|
-| Accept | EINTR, ECONNABORTED, EMFILE, RST during handshake, connection that never logs on |
+| Accept | EINTR, ECONNABORTED, EMFILE, RST during handshake, connection that never logs on, connection trickling a first message that never completes, connection at and over the port's cap, a place freed by a close, port above 32767 |
 | Read | EINTR in `poll` and `recv`, peer trickling bytes, POLLHUP, peer closes mid-message |
 | Teardown | graceful stop, forced stop, stop during logout callback, repeated stop/start, fd reuse after close (no foreign-file close) |
 

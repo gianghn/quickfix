@@ -32,7 +32,10 @@
 #include "SocketMonitor.h"
 #include "Utility.h"
 #include "Mutex.h"
+#include <chrono>
+#include <optional>
 #include <set>
+#include <string>
 
 namespace FIX
 {
@@ -75,6 +78,12 @@ public:
 
   void onTimeout();
 
+  // KRX fork (V1 16.3): EVENT is logged and the connection closed when no message has named
+  // its session by DEADLINE
+  void setLogonDeadline( std::chrono::steady_clock::time_point deadline, const std::string& event );
+  // The event once the deadline has passed with no session (then the deadline is cleared), else ""
+  std::string takeLogonTimeoutEvent();
+
 private:
   typedef std::deque<std::string, ALLOCATOR<std::string> >
     Queue;
@@ -96,6 +105,8 @@ private:
   Session* m_pSession;
   SocketMonitor* m_pMonitor;
   Mutex m_mutex;
+  std::optional<std::chrono::steady_clock::time_point> m_logonDeadline;
+  std::string m_logonTimeoutEvent;
 #ifdef _MSC_VER
   fd_set m_fds;
 #endif

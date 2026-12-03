@@ -1,21 +1,17 @@
 // Go-live review B6 follow-up (gateway): AllowedRemoteAddresses lists the IPv4 addresses a session
 // may be logged on from. A connection whose first message names that session from any other
 // address is dropped before the session sees it, and the refusal is logged on the session's log.
-#include <atomic>
 #include <chrono>
 #include <cstdint>
-#include <memory>
-#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
-#include <vector>
 
 #include <catch_amalgamated.hpp>
 
 #include "Application.h"
+#include "EventLogFactory.h"
 #include "Exceptions.h"
-#include "Log.h"
 #include "MessageStore.h"
 #include "Session.h"
 #include "SessionID.h"
@@ -71,70 +67,7 @@ FIX::SessionSettings BrokerSettings(int port) {
       "[SESSION]\nBeginString=FIX.4.4\nSenderCompID=BROKER\nTargetCompID=KRXGW\n");
 }
 
-// Every event logged by the logs it made, in one list.
-class EventLogFactory : public FIX::LogFactory {
- public:
-  // The engine owns each log until it hands it back to destroy().
-  FIX::Log* create() override {
-    ++live_;
-    return std::make_unique<EventLog>(*this).release();
-  }
-
-  FIX::Log* create(const FIX::SessionID& /*session_id*/) override {
-    ++live_;
-    return std::make_unique<EventLog>(*this).release();
-  }
-
-  void destroy(FIX::Log* log) override {
-    --live_;
-    const std::unique_ptr<FIX::Log> owned(log);
-  }
-
-  // Logs made and not yet handed back: the acceptor's own and one per session.
-  int Live() const { return live_; }
-
-  bool WaitForEvent(const std::string& text) {
-    const auto deadline = std::chrono::steady_clock::now() + kWait;
-    while (std::chrono::steady_clock::now() < deadline) {
-      {
-        const std::scoped_lock lock(mutex_);
-        for (const std::string& event : events_) {
-          if (event.contains(text)) {
-            return true;
-          }
-        }
-      }
-      std::this_thread::sleep_for(kPollStep);
-    }
-    return false;
-  }
-
- private:
-  class EventLog : public FIX::Log {
-   public:
-    explicit EventLog(EventLogFactory& factory) : factory_(factory) {}
-
-    void clear() override {}
-
-    void backup() override {}
-
-    void onIncoming(const std::string& /*message*/) override {}
-
-    void onOutgoing(const std::string& /*message*/) override {}
-
-    void onEvent(const std::string& text) override {
-      const std::scoped_lock lock(factory_.mutex_);
-      factory_.events_.push_back(text);
-    }
-
-   private:
-    EventLogFactory& factory_;
-  };
-
-  std::atomic<int> live_{0};
-  std::mutex mutex_;
-  std::vector<std::string> events_;
-};
+using krx_test::EventLogFactory;
 
 bool WaitLoggedOn(const FIX::SessionID& id) {
   const auto deadline = std::chrono::steady_clock::now() + kWait;

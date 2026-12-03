@@ -65,7 +65,7 @@ SCENARIO("Every stateful fuzz seed replays through a live session in the state i
     WHEN("each seed is fed to a new session brought to its state") {
       std::size_t reached = 0;
       for (const std::string& seed : seeds) {
-        reached += krx::FeedSessionInput(seed) ? 1 : 0;
+        reached += krx::FeedSessionInput(seed) ? 1U : 0U;
       }
       THEN("none crashes or hangs, and every session was in its state when the bytes arrived") {
         INFO("in state for " << reached << " of " << seeds.size());
