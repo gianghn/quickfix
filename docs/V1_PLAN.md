@@ -467,6 +467,10 @@ every port above 32767 as a negative number.
 - 16.2 S-5 connection cap: `SocketAcceptMaxConnections=N` (per port) closes a connection accepted
   while N are open on that port, at once, and logs `Connection from A refused on port P:
   SocketAcceptMaxConnections (N) reached`. A closed connection frees its place.
+  Limit (PR #78 review): the cap counts strangers and brokers alike, and the address allow-list
+  applies only once a message names a session, so a host that reaches the port can fill it and
+  lock the brokers out. It protects the process, not access: set N well above the port's session
+  count, and keep the firewall rule. A per-address cap would close this; not planned.
 - 16.3 S-5 pre-logon timeout: `SocketAcceptLogonTimeout=S` (per port, seconds) closes a connection
   whose first message has not named a session S seconds after it was accepted, and logs `No Logon
   from A on port P within SocketAcceptLogonTimeout (S s)`. Once a message names a session, the session's own rules
