@@ -231,7 +231,7 @@ rows 15.12–15.17 are for its choice, 15.6 and 15.7.
 | [x] S-2 | A slow or silent peer cannot freeze other sessions or senders (rows 3.1–3.4, 3.10) | 3.1–3.3, 3.7 |
 | [x] S-3 | A forged ResendRequest cannot tie up the session lock (rows 2.12–2.14, 3.5) | 2.6, 3.4 |
 | [ ] S-4 | Store files and logs are 0600; tags 554 and 925 are masked in shipped logs | 13.6 |
-| [ ] S-5 | Acceptor ports have an allow-list, a connection cap and a pre-logon timeout; `HttpAcceptPort` unset — allow-list done (`AllowedRemoteAddresses`, #76; `SocketAcceptHost`, #75) | 13.6 |
+| [x] S-5 | Acceptor ports have an allow-list, a connection cap and a pre-logon timeout; `HttpAcceptPort` unset — allow-list (`AllowedRemoteAddresses`, #76; `SocketAcceptHost`, #75); cap and timeout (rows 16.3–16.8, #78), set on every gateway broker port (gateway #192: 64 connections, 10 s); no gateway config sets `HttpAcceptPort` (searched 4 Dec 2026). The cap counts strangers too: the firewall keeps them off (KRX_FORK_NOTES S-5) | 13.6 |
 | [ ] S-6 | Encryption decision (Q6) recorded; certificate expiry and rotation tested in UAT | 13.6 |
 | [ ] S-7 | Pen test and vulnerability scan filed with no open high finding | 13.6 |
 

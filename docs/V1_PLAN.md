@@ -109,10 +109,10 @@ The owner may change any of these before its phase starts.
 | 10 | Gateway integration and conformance | 10.1–10.8 | P0-6, P0-8, P1-2, conformance group | mostly built by the gateway's own plan (`docs/golive/GO_LIVE_PLAN.md`): 10.1, 10.2, 10.3 done; the HOSE FAT suite and its fixes merged (#93–#101). Checklist 4 Dec 2026: 11 rows pass without sanitizers (`[~]`: the gateway has no ASan/TSan job, its E1, E2), 10.2 not needed (QF-2), 12 open (10.7 callback tests, 10.8's 59 cases, SOD and session window (O-3), the 09:00 resend (G8-1), SequenceReset-Reset, garbled frame (E3), PCA amend (F22), price band and limits (O-7), throttles, kill-switch time) |
 | 11 | Fault injection and performance | 11.1–11.8 | fault and performance groups | built in the gateway (its V1.2 plan): checklist 4 Dec 2026, 6 of 8 rows pass without sanitizers (network, SIGKILL ×100, signal storm, power-off ×20, files/memory/CPU); open: 11.5 (G3-1), 11.6 (±5 min clock, GC-1); performance on production-class hardware (U-11) not measured |
 | 12 | Fork release and governance | 12.1–12.7 | governance, build hardening | not started |
-| 13 | Operations, HA, security and compliance | 13.1–13.8 | ops, HA, security, regulatory groups | started: 13.6's acceptor allow-list built (`SocketAcceptHost` #75, `AllowedRemoteAddresses` #76); connection cap and pre-logon timeout not built; the rest not started |
+| 13 | Operations, HA, security and compliance | 13.1–13.8 | ops, HA, security, regulatory groups | started: 13.6's S-5 done (allow-list `SocketAcceptHost` #75 and `AllowedRemoteAddresses` #76; connection cap and pre-logon timeout #78, in the gateway since #192); the rest not started |
 | 14 | Certification and go-live | 14.1–14.6 | certification, go-live groups | not started |
 | 15 | Store throughput | 15.0–15.7 | Q1 ("if the sync costs too much speed, we look at it again") | done (#66, #67, #68): 15.1, 15.6, 15.7; 15.3, 15.4 and a pre-size spike measured, not built; 15.2 dropped (Handover 15) |
-| 16 | Acceptor limits and port logging | 16.1–16.4 | S-5 (13.6), gateway F13 | built (`agent/v1-p16`, Handover 16); acceptance and Mull run in the PR's CI |
+| 16 | Acceptor limits and port logging | 16.1–16.4 | S-5 (13.6), gateway F13 | done (#78, Handover 16); taken by quickfix-rs 0.4.6 (#43) and the gateway (#192) |
 
 ### Next steps (13 Nov 2026)
 
@@ -852,3 +852,9 @@ logs on in time. Now 8 of 8, 64 of 64.
   on the port, and a 10 s timeout.
 - quickfix-rs adds the two typed items, as it did for #75 and #76.
 - S-5's last part, `HttpAcceptPort` unset, is the gateway's config.
+
+**Update 5 Dec 2026:** all three done. #78 merged after review (its finding 3 is the cap's limit,
+noted in 16.2 and KRX_FORK_NOTES). quickfix-rs #43 (tag `v0.4.6-krx.1`) adds the typed items and
+`acceptor_limits.feature`. Gateway #192 sets 64 connections and 10 s on every broker port, more
+than the suggested 2–4 per session, because the cap also counts strangers; it logs the two events
+at `warn` and adds DEPLOY.md §2a control 4. No gateway config sets `HttpAcceptPort`. S-5 ticked.
