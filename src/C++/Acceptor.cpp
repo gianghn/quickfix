@@ -31,6 +31,7 @@
 #include "scope_guard.hpp"
 
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <memory>
 
@@ -336,5 +337,86 @@ std::string Acceptor::acceptAddressText( int port, const std::string& host )
 {
   const std::string text = "port " + IntConvertor::convert( static_cast<uint16_t>( port ) );
   return host.empty() ? text : text + " on " + host;
+}
+
+namespace
+{
+constexpr std::array<const char*, 2> kAcceptLimitKeys = {
+  SOCKET_ACCEPT_MAX_CONNECTIONS, SOCKET_ACCEPT_LOGON_TIMEOUT, };
+
+// A limit's value: absent is 0 (no limit); otherwise 1 to 999,999,999, written as digits only
+int acceptLimit( const Dictionary& settings, const char* key ) EXCEPT ( ConfigError )
+{
+  if( !settings.has( key ) )
+    return 0;
+  const std::string value = settings.getString( key );
+  int limit = 0;
+  if( !value.empty() && value.size() <= 9 && value.find_first_not_of( "0123456789" ) == std::string::npos )
+  {
+    for( const char digit : value )
+      limit = ( limit * 10 ) + ( digit - '0' );
+  }
+  if( limit < 1 )
+    throw ConfigError( std::string( key ) + " must be a whole number of at least 1: \"" + value + "\"" );
+  return limit;
+}
+}
+
+// One listening socket per port: a second value on the same port would silently be ignored
+void Acceptor::checkSocketAcceptLimits( const SessionSettings& sessionSettings )
+EXCEPT ( ConfigError )
+{
+  for( const char* key : kAcceptLimitKeys )
+  {
+    std::map<int, int> portToLimit;
+    for( const SessionID& sessionID : sessionSettings.getSessions() )
+    {
+      const Dictionary& settings = sessionSettings.get( sessionID );
+      const int limit = acceptLimit( settings, key );
+      const int port = settings.getInt( &SOCKET_ACCEPT_PORT[0] );
+      const auto found = portToLimit.find( port );
+      if( found == portToLimit.end() )
+        portToLimit[port] = limit;
+      else if( found->second != limit )
+        throw ConfigError( "SocketAcceptPort " + IntConvertor::convert( port ) + " has two " + key
+                           + " values: " + IntConvertor::convert( found->second ) + " and "
+                           + IntConvertor::convert( limit ) + " (0: not set)" );
+    }
+  }
+}
+
+Acceptor::AcceptLimits Acceptor::socketAcceptLimits( const Dictionary& settings )
+{
+  AcceptLimits limits;
+  limits.maxConnections = acceptLimit( settings, SOCKET_ACCEPT_MAX_CONNECTIONS );
+  limits.logonTimeout = acceptLimit( settings, SOCKET_ACCEPT_LOGON_TIMEOUT );
+  return limits;
+}
+
+void Acceptor::refuseSocketAcceptLimits( const SessionSettings& sessionSettings )
+EXCEPT ( ConfigError )
+{
+  for( const SessionID& sessionID : sessionSettings.getSessions() )
+  {
+    for( const char* key : kAcceptLimitKeys )
+    {
+      if( sessionSettings.get( sessionID ).has( key ) )
+        throw ConfigError( std::string( key ) + " is not supported by the SSL acceptors" );
+    }
+  }
+}
+
+std::string Acceptor::connectionRefusedText( const std::string& address, int port, int maxConnections )
+{
+  return "Connection from " + address + " refused on port "
+         + IntConvertor::convert( static_cast<uint16_t>( port ) ) + ": "
+         + SOCKET_ACCEPT_MAX_CONNECTIONS + " (" + IntConvertor::convert( maxConnections ) + ") reached";
+}
+
+std::string Acceptor::logonTimeoutText( const std::string& address, int port, int seconds )
+{
+  return "No Logon from " + address + " on port "
+         + IntConvertor::convert( static_cast<uint16_t>( port ) ) + " within "
+         + SOCKET_ACCEPT_LOGON_TIMEOUT + " (" + IntConvertor::convert( seconds ) + " s)";
 }
 }

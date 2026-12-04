@@ -78,6 +78,9 @@ private:
   PortToSessions m_portToSessions;
   SessionToPort m_sessionToPort;
   SocketConnections m_connections;
+  // KRX fork (V1 16.2, 16.3): each port's limits, and the port of each connection
+  std::map < uint16_t, AcceptLimits > m_portToLimits;
+  std::map < socket_handle, uint16_t > m_connectionToPort;
 };
 /*! @} */
 }

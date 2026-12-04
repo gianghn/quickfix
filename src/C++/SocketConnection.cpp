@@ -147,6 +147,14 @@ bool SocketConnection::read( SocketAcceptor& acceptor, SocketServer& server )
 
       while( !readMessage( message ) )
       {
+        // KRX fork (V1 16.3): a peer trickling bytes held this, the acceptor's only thread
+        const std::string timedOut = takeLogonTimeoutEvent();
+        if( !timedOut.empty() )
+        {
+          if( acceptor.getLog() )
+            acceptor.getLog()->onEvent( timedOut );
+          return false;
+        }
 #if _MSC_VER
         int result = select( 0, &readset, 0, 0, &timeout );
 #else
@@ -252,5 +260,20 @@ void SocketConnection::readMessages( SocketMonitor& socketMonitor )
 void SocketConnection::onTimeout()
 {
   if ( m_pSession ) m_pSession->next( UtcTimeStamp::now() );
+}
+
+void SocketConnection::setLogonDeadline( std::chrono::steady_clock::time_point deadline,
+                                         const std::string& event )
+{
+  m_logonDeadline = deadline;
+  m_logonTimeoutEvent = event;
+}
+
+std::string SocketConnection::takeLogonTimeoutEvent()
+{
+  if( m_pSession || !m_logonDeadline || std::chrono::steady_clock::now() < *m_logonDeadline )
+    return "";
+  m_logonDeadline.reset();
+  return m_logonTimeoutEvent;
 }
 } // namespace FIX

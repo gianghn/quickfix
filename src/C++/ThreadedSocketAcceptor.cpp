@@ -27,6 +27,7 @@
 #include "Settings.h"
 #include "Utility.h"
 
+#include <chrono>
 #include <memory>
 
 namespace FIX
@@ -95,20 +96,23 @@ EXCEPT ( ConfigError )
       settings.getBool( SOCKET_NODELAY );
   }
   checkSocketAcceptHosts( sessionSettings );
+  checkSocketAcceptLimits( sessionSettings );
 }
 
 void ThreadedSocketAcceptor::onInitialize( const SessionSettings& sessionSettings )
 EXCEPT ( RuntimeError )
 {
-  short port = 0;
+  // KRX fork (V1 16.1, gateway F13): an int, as in m_portToSessions; a short logged 50001 as -15535
+  int port = 0;
   std::set<int> ports;
 
   for( const SessionID& sessionID : sessionSettings.getSessions() )
   {
     const Dictionary& settings = sessionSettings.get( sessionID );
-    port = (short)settings.getInt( SOCKET_ACCEPT_PORT );
+    port = settings.getInt( &SOCKET_ACCEPT_PORT[0] );
 
     m_portToSessions[port].insert( sessionID );
+    m_portToLimits[port] = socketAcceptLimits( settings );
 
     if( ports.find(port) != ports.end() )
       continue;
@@ -291,6 +295,23 @@ THREAD_PROC ThreadedSocketAcceptor::socketAcceptorThread( void* p )
         break;
       }
 
+      // KRX fork (V1 16.2, 16.3): at the port's cap the connection is closed at once; below it,
+      // it has the port's logon timeout to name its session
+      const AcceptLimits limits = pAcceptor->m_portToLimits[port];
+      if ( limits.maxConnections > 0 && pAcceptor->m_portConnections[port] >= limits.maxConnections )
+      {
+        const std::string event = connectionRefusedText( socket_peerIPv4( socket ), port, limits.maxConnections );
+        const std::unique_ptr < ConnectionThreadInfo > ownedInfo( info );
+        const std::unique_ptr < ThreadedSocketConnection > ownedConnection( pConnection );
+        if( pAcceptor->getLog() )
+          pAcceptor->getLog()->onEvent( event );
+        continue;
+      }
+      if ( limits.logonTimeout > 0 )
+        pConnection->setLogonDeadline(
+          std::chrono::steady_clock::now() + std::chrono::seconds( limits.logonTimeout ),
+          logonTimeoutText( socket_peerIPv4( socket ), port, limits.logonTimeout ) );
+
       std::stringstream stream;
       stream << "Accepted connection from " << socket_peername( socket ) << " on port " << port;
 
@@ -304,7 +325,11 @@ THREAD_PROC ThreadedSocketAcceptor::socketAcceptorThread( void* p )
         delete pConnection;
       }
       else
+      {
         pAcceptor->addThread( socket, thread );
+        ++pAcceptor->m_portConnections[port];
+        pAcceptor->m_connectionToPort[socket] = port;
+      }
     }
   }
 
@@ -336,6 +361,13 @@ void ThreadedSocketAcceptor::releaseConnection( socket_handle s, ThreadedSocketC
   const Locker l( m_mutex );
   std::unique_ptr < ThreadedSocketConnection > connection( pConnection );
   connection.reset();
+  // KRX fork (V1 16.2): its place on the port is free again, in the same step as the close
+  const auto port = m_connectionToPort.find( s );
+  if ( port != m_connectionToPort.end() )
+  {
+    --m_portConnections[port->second];
+    m_connectionToPort.erase( port );
+  }
   const auto i = m_threads.find( s );
   if ( i == m_threads.end() )
     return; // onStop took this thread and joins it

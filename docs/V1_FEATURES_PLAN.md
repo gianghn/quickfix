@@ -17,6 +17,7 @@ Upstream picks keep their upstream tests in `ut`.
 | `src/C++/test/krx/TeardownRaceScenarios.cpp` | `[krx][v1][tsan]` + defect tag | 6.1–6.6 | `SessionPair.h` | Catch2 `krx_ut` (TSan job) | 6 |
 | `src/C++/test/krx/UpstreamPicksScenarios.cpp` | `[krx][v1][upstream]` | 7.1–7.6 | upstream tests as picked | Catch2 `krx_ut`, `ut` | 7 |
 | `src/C++/test/krx/StoreThroughputScenarios.cpp` | `[krx][v1][p15]` | 15.1–15.11 | `FaultyFile.h` | Catch2 `krx_ut` | 15 |
+| `src/C++/test/krx/AcceptorLimitScenarios.cpp` | `[krx][v1][security][f13]`, `[s-5]` | 16.1–16.8 | raw client sockets, `EventLogFactory` | Catch2 `krx_ut` | 16 |
 | `quickfix/tests/test_callback_panic.rs` (quickfix-rs) | — | 9.1–9.3 | — | `cargo test` | 9 |
 | `tests/features/order_safety.feature` (gateway) | `@krx @v1 @order` | 10.1–10.6 | gateway steps | cucumber-rs | 10 |
 | `tests/features/callback_discipline.feature` (gateway) | `@krx @v1 @concurrency` | 10.7 | gateway steps | cucumber-rs | 10 |

@@ -34,6 +34,7 @@
 #include <cstddef>
 #include <set>
 #include <map>
+#include <optional>
 #include <string>
 #include <thread>
 
@@ -63,6 +64,9 @@ public:
   bool connect();
   void disconnect();
   bool read();
+  // KRX fork (V1 16.3): before the reading thread starts; closes the connection, logging EVENT,
+  // when no message has named its session by DEADLINE
+  void setLogonDeadline( std::chrono::steady_clock::time_point deadline, const std::string& event );
 
 private:
   bool connectSocket();
@@ -72,7 +76,7 @@ private:
   bool setSession( const std::string& msg );
   bool waitWritable( std::chrono::steady_clock::time_point deadline );
   bool feedDrained();
-  bool shutDown() const;
+  [[nodiscard]] bool shutDown() const;
 
   socket_handle m_socket;
   char m_buffer[BUFSIZ];
@@ -93,11 +97,13 @@ private:
   bool m_socketConfigured{ false };
   // KRX fork (P1-10): when read() last ran the session's timers (Session::next(now)).
   std::chrono::steady_clock::time_point m_lastTimerCheck;
+  std::optional<std::chrono::steady_clock::time_point> m_logonDeadline;
+  std::string m_logonTimeoutEvent;
   // KRX fork (U-6, Q14): while the reading thread waits to send (a resend), it keeps reading
   // what the peer sends into m_drained, so a peer resending to us at the same time can go on; read()
   // hands it to the parser, in order, before it reads the socket again.
   static constexpr std::size_t MAX_DRAINED = std::size_t{ 64 } * 1024 * 1024;
-  std::atomic<std::thread::id> m_reader{};
+  std::atomic<std::thread::id> m_reader;
   std::string m_drained;
   std::size_t m_drainedAt{ 0 };
   bool m_peerClosed{ false };

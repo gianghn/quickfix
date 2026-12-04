@@ -177,6 +177,7 @@ void ThreadedSSLSocketAcceptor::onConfigure(const SessionSettings &s) EXCEPT (Co
       settings.getBool(SOCKET_NODELAY);
   }
   checkSocketAcceptHosts(s);
+  refuseSocketAcceptLimits(s);  // KRX fork (V1 16.4): not built or tested here
 }
 
 void ThreadedSSLSocketAcceptor::onInitialize(const SessionSettings &s) EXCEPT (RuntimeError)
@@ -217,7 +218,7 @@ void ThreadedSSLSocketAcceptor::onInitialize(const SessionSettings &s) EXCEPT (R
     m_sslInit = true;
   }
 
-  short port = 0;
+  int port = 0;  // KRX fork (V1 16.1): a short logged 50001 as -15535
   std::set<int> ports;
 
   std::set<SessionID> sessions = s.getSessions();
@@ -225,7 +226,7 @@ void ThreadedSSLSocketAcceptor::onInitialize(const SessionSettings &s) EXCEPT (R
   for (; i != sessions.end(); ++i)
   {
     const Dictionary &settings = s.get(*i);
-    port = (short)settings.getInt(SOCKET_ACCEPT_PORT);
+    port = settings.getInt(SOCKET_ACCEPT_PORT);
 
     m_portToSessions[port].insert(*i);
 

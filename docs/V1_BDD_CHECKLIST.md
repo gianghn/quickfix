@@ -187,6 +187,19 @@ rows 15.12–15.17 are for its choice, 15.6 and 15.7.
 | [x] 15.16 | With store sync, no order of a batch reaches the exchange before the batch is on disk, and a failed sync sends none of them and disconnects | 15.7 |
 | [x] 15.17 | When the connection fails in the middle of a batch, the result says which orders went out | 15.7 |
 
+## 16. Acceptor limits and port logging — Phase 16 (src/C++/test/krx/AcceptorLimitScenarios.cpp)
+
+| # | Scenario | Plan |
+|---|---|---|
+| [x] 16.1 | A threaded acceptor on a port above 32767 names that port in its log | 16.1 |
+| [x] 16.2 | The plain acceptor on a port above 32767 names that port in its log (guard) | 16.1 |
+| [x] 16.3 | A connection beyond a port's `SocketAcceptMaxConnections` is closed at once and logged, and the open ones stay (threaded and plain) | 16.2 |
+| [x] 16.4 | When a connection on a full port closes, the next one is accepted | 16.2 |
+| [x] 16.5 | A connection that sends nothing within `SocketAcceptLogonTimeout` is closed and logged (threaded and plain) | 16.3 |
+| [x] 16.6 | A connection trickling bytes that never make a message is closed at the timeout (threaded and plain) | 16.3 |
+| [x] 16.7 | A broker that logs on in time stays logged on past the timeout | 16.3 |
+| [x] 16.8 | A cap or timeout that is not a whole number of at least 1, or two values on one port, stops the acceptor with a configuration error naming the setting | 16.4 |
+
 ## Outside the suite
 
 | # | Check | Plan |

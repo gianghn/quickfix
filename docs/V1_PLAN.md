@@ -112,6 +112,7 @@ The owner may change any of these before its phase starts.
 | 13 | Operations, HA, security and compliance | 13.1–13.8 | ops, HA, security, regulatory groups | started: 13.6's acceptor allow-list built (`SocketAcceptHost` #75, `AllowedRemoteAddresses` #76); connection cap and pre-logon timeout not built; the rest not started |
 | 14 | Certification and go-live | 14.1–14.6 | certification, go-live groups | not started |
 | 15 | Store throughput | 15.0–15.7 | Q1 ("if the sync costs too much speed, we look at it again") | done (#66, #67, #68): 15.1, 15.6, 15.7; 15.3, 15.4 and a pre-size spike measured, not built; 15.2 dropped (Handover 15) |
+| 16 | Acceptor limits and port logging | 16.1–16.4 | S-5 (13.6), gateway F13 | built (`agent/v1-p16`, Handover 16); acceptance and Mull run in the PR's CI |
 
 ### Next steps (13 Nov 2026)
 
@@ -452,6 +453,40 @@ outside the session lock until its message went out.
 - Before the batch spike, it read: a batch send API (`sendToTarget` of several messages, one sync) would give a
   single gateway thread 1a's batching with 1b's meaning; it changes the quickfix-rs binding.
 
+### Phase 16 — Acceptor limits and port logging · **medium** · `quickfix` · from 13.6 (S-5) and the gateway's F13
+
+Two gaps found after the B6 work (#75, #76). The broker ports are reachable only from listed
+hosts now, but a listed host (or any host, where no list is set) can still open connections without
+limit and keep them open without ever logging on: each one holds a thread (threaded acceptor) or
+the only thread (plain acceptor, while a peer trickles bytes). And the threaded acceptors log
+every port above 32767 as a negative number.
+
+- 16.1 F13 (gateway V1.2 finding G6-1): `ThreadedSocketAcceptor` and the two SSL acceptors keep the
+  accept port in a `short`, so production's 50001 logs as `-15535` in "Accepted connection" and
+  "Accept failed on port". The port is an `int` there, as in `m_portToSessions`; nothing else
+  changes (the plain acceptor already keeps it in a `uint16_t`).
+- 16.2 S-5 connection cap: `SocketAcceptMaxConnections=N` (per port) closes a connection accepted
+  while N are open on that port, at once, and logs `Connection from A refused on port P:
+  SocketAcceptMaxConnections (N) reached`. A closed connection frees its place.
+  Limit (PR #78 review): the cap counts strangers and brokers alike, and the address allow-list
+  applies only once a message names a session, so a host that reaches the port can fill it and
+  lock the brokers out. It protects the process, not access: set N well above the port's session
+  count, and keep the firewall rule. A per-address cap would close this; not planned.
+- 16.3 S-5 pre-logon timeout: `SocketAcceptLogonTimeout=S` (per port, seconds) closes a connection
+  whose first message has not named a session S seconds after it was accepted, and logs `No Logon
+  from A on port P within SocketAcceptLogonTimeout (S s)`. Once a message names a session, the session's own rules
+  apply (a first message that is not a Logon is already refused). The plain acceptor also stops
+  waiting for a partial first message at the deadline, so a trickling peer cannot hold its thread.
+- 16.4 Configuration: each value is a whole number of at least 1, and sessions on one
+  `SocketAcceptPort` give the same value (one listener per port), else `ConfigError` naming the
+  setting when the acceptor is built. Absent: no limit, as before. The two SSL acceptors refuse
+  both settings with a `ConfigError` (fail closed: not built or tested here, and the gateway runs
+  no TLS, Q6).
+
+Decisions taken without the owner (the defaults of #75 and #76): both settings are off unless set;
+both are per port, like `SocketAcceptHost`; the names follow `SocketAcceptHost`. The gateway sets
+them on its broker ports (its O-1); quickfix-rs adds typed items as it did for #75 and #76.
+
 ### For the owner
 
 - Q1–Q8 are answered (12 Nov 2026, in the table above).
@@ -773,3 +808,47 @@ need no change.
 - Production uses background flush: Phases 9–10 need only the `FileStoreFlushInterval` setting
   passed through; the batch-send binding and sender loop wait unless sync mode comes back.
 - Cleanup: `kubectl delete ns krx-bench`; delete the two local spike branches.
+
+### Handover 16 — 4 Dec 2026
+
+**Built:**
+- **16.1 (F13):** an `int` port in `ThreadedSocketAcceptor` and both SSL acceptors.
+- **16.2:** `SocketAcceptMaxConnections`, the per-port connection cap.
+- **16.3:** `SocketAcceptLogonTimeout`, the per-port pre-logon timeout. It covers a silent peer
+  and a peer trickling bytes, on the threaded and the plain acceptor.
+- **16.4:** configuration checks. The SSL acceptors refuse both settings.
+- The B6 test's event log moved to `test/krx/EventLogFactory.h`, shared by both scenario files.
+
+**Red → green:** `AcceptorLimitScenarios.cpp` (`[f13]`, `[s-5]`): 6 of 8 scenarios red first
+(34 of 64 assertions). The two guards were green: the plain acceptor's port, and a broker that
+logs on in time. Now 8 of 8, 64 of 64.
+
+**Checks (Linux, this machine):**
+- Full `krx_ut` (141 test cases) green in Release, ASan+UBSan and TSan; `ut` (55) green in Release.
+- `lint.sh .` green, run with `CMAKE_POLICY_VERSION_MINIMUM=3.5`: the machine has CMake 4, which
+  refuses the repo's old `cmake_minimum_required`.
+- The SSL acceptors pass a syntax check with `HAVE_SSL=1`.
+- Not run here: FIX.4.4 acceptance, plain and threaded, and Mull on the changed functions
+  (`socketAcceptorThread`, `releaseConnection`, `ThreadedSocketConnection::read`,
+  `SocketConnection::read`). CI runs both on the PR.
+- `krx_bench` not run: the send and store paths are unchanged, and a logged-on session's `read()`
+  gains one test of `m_pSession`.
+
+**Lint fixes outside the phase:** the local GCC flagged a sign conversion in
+`HarnessScenarios.cpp:68` (already on `krx/main`). clang-tidy flagged two older fork lines in
+`ThreadedSocketConnection.h` once the header changed (`[[nodiscard]] shutDown`, a redundant
+`m_reader{}`). All three fixed.
+
+**Decisions taken without the owner** (the #75 and #76 defaults):
+- Both settings are off unless set.
+- Both are per port, and the sessions on a port must agree.
+- The names follow `SocketAcceptHost`.
+- A value is a whole number from 1 to 999,999,999.
+- The SSL acceptors refuse the settings rather than ignore them.
+- The timeout ends when a message names a session. After that the session's own rules apply.
+
+**Left for the owner:**
+- The gateway sets both on its broker ports. A suggested start: a cap of 2–4 per broker session
+  on the port, and a 10 s timeout.
+- quickfix-rs adds the two typed items, as it did for #75 and #76.
+- S-5's last part, `HttpAcceptPort` unset, is the gateway's config.

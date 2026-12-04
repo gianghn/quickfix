@@ -29,6 +29,9 @@
 #include "Utility.h"
 #include "Exceptions.h"
 
+#include <algorithm>
+#include <chrono>
+
 namespace FIX
 {
 SocketAcceptor::SocketAcceptor( Application& application,
@@ -64,6 +67,7 @@ EXCEPT ( ConfigError )
       settings.getBool( SOCKET_NODELAY );
   }
   checkSocketAcceptHosts( sessionSettings );
+  checkSocketAcceptLimits( sessionSettings );
 }
 
 void SocketAcceptor::onInitialize( const SessionSettings& sessionSettings )
@@ -79,7 +83,7 @@ EXCEPT ( RuntimeError )
     for( const SessionID& sessionID : sessionSettings.getSessions() )
     {
       const Dictionary& settings = sessionSettings.get( sessionID );
-      port = (short)settings.getInt( SOCKET_ACCEPT_PORT );
+      port = static_cast<uint16_t>( settings.getInt( &SOCKET_ACCEPT_PORT[0] ) );
 
       const bool reuseAddress = settings.has( SOCKET_REUSE_ADDRESS ) ? 
         settings.getBool( SOCKET_REUSE_ADDRESS ) : true;
@@ -97,7 +101,8 @@ EXCEPT ( RuntimeError )
       const socket_handle acceptSocket = m_pServer->add( port, reuseAddress, noDelay, sendBufSize, rcvBufSize, host );
       m_portToSessions[socket_hostport(acceptSocket)].insert( sessionID );
       m_sessionToPort[sessionID] = socket_hostport(acceptSocket);
-    }    
+      m_portToLimits[socket_hostport(acceptSocket)] = socketAcceptLimits( settings );
+    }
   }
   catch( SocketException& e )
   {
@@ -171,8 +176,27 @@ void SocketAcceptor::onConnect( SocketServer& server, socket_handle a, socket_ha
   SocketConnections::iterator i = m_connections.find( s );
   if ( i != m_connections.end() ) return;
   uint16_t port = server.socketToPort( a );
+
+  // KRX fork (V1 16.2, 16.3): at the port's cap the connection is closed at once; below it,
+  // it has the port's logon timeout to name its session
+  const AcceptLimits limits = m_portToLimits[port];
+  const auto open = std::count_if( m_connectionToPort.begin(), m_connectionToPort.end(),
+                                   [port]( const auto& connection ) { return connection.second == port; } );
+  if( limits.maxConnections > 0 && open >= limits.maxConnections )
+  {
+    if( getLog() )
+      getLog()->onEvent( connectionRefusedText( socket_peerIPv4( s ), port, limits.maxConnections ) );
+    server.getMonitor().drop( s );
+    return;
+  }
+
   Sessions sessions = m_portToSessions[port];
   m_connections[ s ] = new SocketConnection( s, sessions, &server.getMonitor() );
+  m_connectionToPort[ s ] = port;
+  if( limits.logonTimeout > 0 )
+    m_connections[ s ]->setLogonDeadline(
+      std::chrono::steady_clock::now() + std::chrono::seconds( limits.logonTimeout ),
+      logonTimeoutText( socket_peerIPv4( s ), port, limits.logonTimeout ) );
 
   std::stringstream stream;
   stream << "Accepted connection from " << socket_peername( s ) << " on port " << port;
@@ -209,16 +233,28 @@ void SocketAcceptor::onDisconnect( SocketServer&, socket_handle s )
 
   delete pSocketConnection;
   m_connections.erase( s );
+  m_connectionToPort.erase( s );
 }
 
 void SocketAcceptor::onError( SocketServer& ) 
 {
 }
 
-void SocketAcceptor::onTimeout( SocketServer& )
+void SocketAcceptor::onTimeout( SocketServer& server )
 {
   SocketConnections::iterator i;
   for ( i = m_connections.begin(); i != m_connections.end(); ++i )
+  {
+    // KRX fork (V1 16.3): dropped now, the connection is released by onDisconnect later
+    const std::string timedOut = i->second->takeLogonTimeoutEvent();
+    if( !timedOut.empty() )
+    {
+      if( getLog() )
+        getLog()->onEvent( timedOut );
+      server.getMonitor().drop( i->first );
+      continue;
+    }
     i->second->onTimeout();
+  }
 }
 }
